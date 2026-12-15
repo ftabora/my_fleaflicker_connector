@@ -1,0 +1,14 @@
+# Render Blueprint: personal mode (one user, API key). See README "Personal setup for Perplexity".
+services:
+  - type: web
+    name: fleaflicker-mcp
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PERSONAL_API_KEY
+        generateValue: true
+      - key: FLEAFLICKER_EMAIL
+        sync: false
+      - key: FLEAFLICKER_LEAGUE_ID
+        sync: false

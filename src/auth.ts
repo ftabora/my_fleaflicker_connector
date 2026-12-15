@@ -355,7 +355,7 @@ function sameResource(a: string, b: URL): boolean {
   return strip(a) === strip(b.href);
 }
 
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   const x = crypto.createHash('sha256').update(a).digest();
   const y = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(x, y);

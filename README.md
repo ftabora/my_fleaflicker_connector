@@ -4,14 +4,47 @@ An MCP server that gives Claude, Perplexity or any MCP client live, read-only ac
 your leagues and team, your roster and lineup, every roster in the league, weekly matchups and box scores, standings,
 scoring rules, transactions, trades, free agents and draft picks.
 
-It runs two ways:
+It runs three ways:
 
 | Mode | Use it for | Sign-in |
 | --- | --- | --- |
-| **Remote** (`dist/http.js`, HTTPS) | Claude custom connector (claude.ai web, desktop, mobile), Perplexity custom connector, Claude Code | OAuth sign-in page that links your Fleaflicker account |
+| **Remote, personal** (`dist/http.js`) | Just you, from Perplexity on the web or Claude on the web and phone. Nothing runs on your computer | An API key you paste into the connector form |
+| **Remote, shared** (`dist/http.js`) | You and your league mates each linking your own accounts | OAuth sign-in page that links each person's Fleaflicker account |
 | **Local** (`dist/stdio.js`) | Claude Desktop config, Claude Code, Perplexity's Mac app | `FLEAFLICKER_EMAIL` environment variable |
 
 A Claude plugin in [`claude-plugin/`](claude-plugin) bundles the remote connector with a fantasy-advisor skill for Claude Code and Cowork.
+
+## Personal setup for Perplexity (no computer needed)
+
+This is the simplest path if the connector is only for you. It runs on a free cloud host and Perplexity calls it
+from its servers, so it works from perplexity.ai in any browser. Perplexity custom connectors need a Pro, Max or
+Enterprise plan; the Free plan can't add them.
+
+**1. Put this code in a GitHub repository** you own (private is fine).
+
+**2. Deploy it on Render.** This repo includes a [`render.yaml`](render.yaml) blueprint.
+1. Sign in at <https://render.com> with GitHub, then choose **New → Blueprint** and pick the repository.
+2. When asked, enter `FLEAFLICKER_EMAIL` (the email on your Fleaflicker account). Optionally set
+   `FLEAFLICKER_LEAGUE_ID` to your main league so you never have to name it.
+3. Click **Apply**. Render builds the Docker image and generates `PERSONAL_API_KEY` for you.
+4. Open the service's **Environment** tab and copy `PERSONAL_API_KEY`. Your connector URL is the service URL plus
+   `/mcp`, e.g. `https://fleaflicker-mcp.onrender.com/mcp`.
+
+Render's free tier goes to sleep after a period without traffic, and the first request after that can take up to a
+minute while it wakes. If Perplexity gives up on that first call, ask again. A paid instance stays awake. Fly.io,
+Railway or Google Cloud Run work too: deploy the Dockerfile with the same three environment variables.
+
+**3. Add it to Perplexity.**
+1. In Perplexity's **Connectors** settings, choose **Add custom → Add MCP connector → Remote**.
+2. Name it "Fleaflicker" and paste your connector URL.
+3. Under **Advanced**, set **Authentication** to **API Key** and paste `PERSONAL_API_KEY`. Leave **Transport** on
+   **Streamable HTTP**.
+4. Select **Add**, then ask something like *"Using my Fleaflicker connector, who should I start at flex this week?"*
+
+Treat the API key like a password: anyone with it and the URL can query the connector as you. To change it, edit
+`PERSONAL_API_KEY` in Render and update the connector. The same URL and key also work as a Claude custom connector
+with **API key** sign-in. The server accepts the key as `Authorization: Bearer <key>`, a bare `Authorization` header
+or `X-API-Key`.
 
 ## Tools
 
@@ -102,19 +135,22 @@ Claude's and Perplexity's servers call your connector, so it must be on a public
 
 ### 1. Deploy
 
-Any host that runs a Node or Docker web service works, such as Fly.io, Railway, Render or a small VPS. Run one
-instance: single-use codes and rotated refresh tokens are tracked in memory. Pick a host that stays awake. Claude
-allows about 10 seconds for discovery and token requests, which a cold-starting free tier can miss.
+Any host that runs a Node or Docker web service works, such as Fly.io, Railway, Render or a small VPS. In OAuth
+mode, run one instance: single-use codes and rotated refresh tokens are tracked in memory. Pick a host that stays
+awake. Claude allows about 10 seconds for discovery and token requests, which a cold-starting free tier can miss.
 
-Set these environment variables:
+Set these environment variables. Configure personal mode, OAuth mode, or both.
 
-| Variable | Required | Value |
+| Variable | Mode | Value |
 | --- | --- | --- |
-| `PUBLIC_URL` | yes | Your server's public URL, e.g. `https://fleaflicker-mcp.fly.dev` |
-| `TOKEN_SECRET` | yes | Random string of 32+ characters: `openssl rand -hex 32`. Changing it signs everyone out |
-| `ACCESS_CODE` | recommended | A code people must type on the sign-in page |
-| `ALLOWED_EMAILS` | optional | Comma-separated Fleaflicker emails allowed to connect |
-| `PORT` | host-specific | Defaults to 3000 |
+| `PUBLIC_URL` | both | Your server's public URL, e.g. `https://fleaflicker-mcp.fly.dev`. On Render it's detected automatically |
+| `PERSONAL_API_KEY` | personal | Random string of 24+ characters: `openssl rand -hex 32` |
+| `FLEAFLICKER_EMAIL` | personal | The email on your Fleaflicker account (or `FLEAFLICKER_USER_ID`) |
+| `FLEAFLICKER_LEAGUE_ID` | personal, optional | Default league |
+| `TOKEN_SECRET` | OAuth | Random string of 32+ characters. Changing it signs everyone out |
+| `ACCESS_CODE` | OAuth, recommended | A code people must type on the sign-in page |
+| `ALLOWED_EMAILS` | OAuth, optional | Comma-separated Fleaflicker emails allowed to connect |
+| `PORT` | both | Defaults to 3000 |
 
 With Docker:
 
@@ -145,10 +181,13 @@ The connector then works on claude.ai, Claude Desktop and the Claude mobile apps
 
 ### 2b. Add to Perplexity
 
-Perplexity supports custom remote MCP connectors on Pro, Max and Enterprise plans. Add one under
-**Settings → Connectors**, paste the connector URL, and choose **OAuth**. Perplexity registers itself automatically
-and opens your sign-in page. Availability by plan and app (web or Mac) has changed over time, so check Perplexity's
-help center if you don't see the option.
+Perplexity supports custom remote MCP connectors on Pro, Max and Enterprise plans. In **Connectors** settings choose
+**Add custom → Add MCP connector → Remote**, paste the connector URL, and under **Advanced** set **Authentication**
+to **OAuth** (shared mode) or **API Key** (personal mode). With OAuth, Perplexity registers itself and opens your
+sign-in page; its callback URL is `https://www.perplexity.ai/rest/connections/oauth_callback`. On organization
+accounts an admin must first turn on "Allow members to add custom connectors". See Perplexity's
+[Adding Custom Remote Connectors](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors)
+for current steps.
 
 ### 2c. Claude Code or Cowork plugin
 
@@ -187,4 +226,6 @@ src/auth.ts          OAuth server and sign-in page
 src/http.ts          Remote entry point
 src/stdio.ts         Local entry point
 claude-plugin/       Claude Code / Cowork plugin (connector + skill)
+render.yaml          One-click Render deploy (personal mode)
+Dockerfile           Container image for any host
 ```
