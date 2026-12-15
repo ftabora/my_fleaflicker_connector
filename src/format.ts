@@ -5,7 +5,16 @@
 import type { Json } from './fleaflicker.js';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const num = (d: Json): number | undefined => (typeof d?.value === 'number' ? round2(d.value) : undefined);
+/**
+ * Read a FormattedDecimal. Protobuf JSON omits zero values, so { formatted: '0' } has no `value`;
+ * fall back to parsing the formatted text ("1,323.95", "$40"); "—" means no value.
+ */
+const num = (d: Json): number | undefined => {
+  if (typeof d?.value === 'number') return round2(d.value);
+  const parsed = typeof d?.formatted === 'string' ? Number(d.formatted.replace(/[,$\s]/g, '')) : NaN;
+  return d?.formatted && Number.isFinite(parsed) ? round2(parsed) : undefined;
+};
+const pct = (p: Json): number | undefined => (typeof p === 'number' ? Math.round(p * 100) : undefined);
 const iso = (ms: Json): string | undefined => {
   const n = Number(ms);
   return Number.isFinite(n) && n > 0 ? new Date(n).toISOString() : undefined;
@@ -188,6 +197,7 @@ function side(team: Json, score: Json) {
     record: team?.recordOverall?.formatted,
     score: num(score?.score),
     projected: num(score?.projected),
+    win_probability_pct: score?.isWinProbabilitySet ? pct(score?.winProbability) : undefined,
     yet_to_play: score?.yetToPlay,
     in_play: score?.inPlay
   });
@@ -245,8 +255,8 @@ export function boxscore(d: Json) {
     week: d.scoringPeriod?.ordinal,
     season: d.scoringPeriod?.season,
     status: g.isFinalScore ? 'final' : g.isInProgress ? 'in progress' : 'upcoming',
-    away: { team_id: g.away?.id, team_name: g.away?.name, ...boxTotals(d.pointsAway), win_probability: d.pointsAway?.winProbability },
-    home: { team_id: g.home?.id, team_name: g.home?.name, ...boxTotals(d.pointsHome), win_probability: d.pointsHome?.winProbability },
+    away: { team_id: g.away?.id, team_name: g.away?.name, ...boxTotals(d.pointsAway), win_probability_pct: pct(d.pointsAway?.winProbability) },
+    home: { team_id: g.home?.id, team_name: g.home?.name, ...boxTotals(d.pointsHome), win_probability_pct: pct(d.pointsHome?.winProbability) },
     lineups
   });
 }
@@ -276,7 +286,8 @@ export function transactions(d: Json) {
       const t = it.transaction ?? {};
       return prune({
         at: iso(it.timeEpochMilli),
-        type: String(t.type ?? '').replace(/^TRANSACTION_/, '').toLowerCase(),
+        // Protobuf JSON omits the enum's default value, TRANSACTION_ADD.
+        type: String(t.type ?? 'TRANSACTION_ADD').replace(/^TRANSACTION_/, '').toLowerCase(),
         team: t.team?.name,
         player: t.player ? playerLine(t.player) : undefined,
         bid: num(t.bidAmount) ?? t.bidAmount,
@@ -289,14 +300,15 @@ export function transactions(d: Json) {
 }
 
 export function trades(d: Json) {
+  // resultTotal is left out: Fleaflicker reports the same number (1300) for every league.
   return prune({
-    total: d.resultTotal,
     next_offset: d.resultOffsetNext,
     trade_deadline_passed: d.deadlinePassed,
     trades: (d.trades ?? []).map((t: Json) =>
       prune({
         trade_id: t.id,
-        status: String(t.status ?? '').replace(/^TRADE_STATUS_/, '').toLowerCase(),
+        // Protobuf JSON omits the enum's default value, TRADE_STATUS_OPEN.
+        status: String(t.status ?? 'TRADE_STATUS_OPEN').replace(/^TRADE_STATUS_/, '').toLowerCase(),
         description: t.description,
         proposed: iso(t.proposedOn),
         approved: iso(t.approvedOn),

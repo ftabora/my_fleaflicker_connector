@@ -45,6 +45,22 @@ function leagueHeader(l: ResolvedLeague) {
   });
 }
 
+/**
+ * The scoreboard for a week. With no week given, Fleaflicker returns the last completed week, so switch to
+ * the week that contains today (marked containsNow), when there is one.
+ */
+async function scoreboardFor(l: ResolvedLeague, season?: number, week?: number) {
+  const board = await api.scoreboard(l.sport, l.leagueId, season, week);
+  if (week !== undefined) return board;
+  const periods: Array<{ value?: number; ordinal?: number; containsNow?: boolean; low?: { isNow?: boolean } }> =
+    board.eligibleSchedulePeriods ?? [];
+  const current = periods.find(p => p.containsNow || p.low?.isNow);
+  const currentWeek = current?.value ?? current?.ordinal;
+  const shownWeek = board.schedulePeriod?.value ?? board.schedulePeriod?.ordinal;
+  if (currentWeek === undefined || currentWeek === shownWeek) return board;
+  return api.scoreboard(l.sport, l.leagueId, season, currentWeek);
+}
+
 function requireTeam(l: ResolvedLeague, team?: number): number {
   const id = team ?? l.myTeamId;
   if (!id) {
@@ -156,7 +172,7 @@ export function createServer(account: LinkedAccount): McpServer {
     async args => {
       try {
         const l = await resolve(args);
-        const data = await api.scoreboard(l.sport, l.leagueId, args.season, args.week);
+        const data = await scoreboardFor(l, args.season, args.week);
         return ok({ ...leagueHeader(l), ...fmt.scoreboard(data, l.myTeamId) });
       } catch (e) {
         return fail(e);
@@ -187,7 +203,7 @@ export function createServer(account: LinkedAccount): McpServer {
         let scoringPeriod = args.week;
         if (!gameId) {
           const team = requireTeam(l, args.team_id);
-          const board = await api.scoreboard(l.sport, l.leagueId, args.season, args.week);
+          const board = await scoreboardFor(l, args.season, args.week);
           const game = (board.games ?? []).find(
             (g: { home?: { id?: number }; away?: { id?: number } }) => g.home?.id === team || g.away?.id === team
           );
