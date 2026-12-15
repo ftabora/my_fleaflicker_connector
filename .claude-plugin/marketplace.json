@@ -1,0 +1,14 @@
+{
+  "name": "fleaflicker-mcp",
+  "owner": {
+    "name": "fleaflicker-mcp"
+  },
+  "description": "Fleaflicker fantasy league connector (MCP) and fantasy-advisor skill for Claude.",
+  "plugins": [
+    {
+      "name": "fleaflicker",
+      "source": "./claude-plugin",
+      "description": "Fleaflicker fantasy league connector and fantasy-advisor skill."
+    }
+  ]
+}

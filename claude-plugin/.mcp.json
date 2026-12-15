@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fleaflicker": {
+      "type": "http",
+      "url": "https://YOUR-SERVER.example.com/mcp"
+    }
+  }
+}
