@@ -108,7 +108,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "fleaflicker": {
       "command": "node",
-      "args": ["/absolute/path/to/fleaflicker-mcp/dist/stdio.js"],
+      "args": ["/absolute/path/to/my_fleaflicker_connector/dist/stdio.js"],
       "env": { "FLEAFLICKER_EMAIL": "you@example.com" }
     }
   }
@@ -120,13 +120,13 @@ Optional: `FLEAFLICKER_LEAGUE_ID` sets a default league; `FLEAFLICKER_USER_ID` c
 ### Claude Code (local)
 
 ```bash
-claude mcp add fleaflicker -e FLEAFLICKER_EMAIL=you@example.com -- node /absolute/path/to/fleaflicker-mcp/dist/stdio.js
+claude mcp add fleaflicker -e FLEAFLICKER_EMAIL=you@example.com -- node /absolute/path/to/my_fleaflicker_connector/dist/stdio.js
 ```
 
 ### Perplexity Mac app (local)
 
 Perplexity's Mac app can run local MCP servers (Settings → Connectors). Use command `node`, argument
-`/absolute/path/to/fleaflicker-mcp/dist/stdio.js` and environment variable `FLEAFLICKER_EMAIL`.
+`/absolute/path/to/my_fleaflicker_connector/dist/stdio.js` and environment variable `FLEAFLICKER_EMAIL`.
 Perplexity's menu names may differ from these; check its help center if you can't find them.
 
 ## Remote connector (Claude web and mobile, Perplexity)
@@ -195,7 +195,7 @@ The plugin in `claude-plugin/` adds the connector plus a `fleaflicker-advisor` s
 use for start/sit, waivers and trades.
 
 1. Edit `claude-plugin/.mcp.json` and replace `https://YOUR-SERVER.example.com/mcp` with your connector URL.
-2. In Claude Code: `/plugin marketplace add /path/to/fleaflicker-mcp` then `/plugin install fleaflicker@fleaflicker-mcp`.
+2. In Claude Code: `/plugin marketplace add /path/to/my_fleaflicker_connector` then `/plugin install fleaflicker@fleaflicker-mcp`.
    Claude Code opens the sign-in page the first time the connector is used.
 
 On claude.ai you can also upload the skill alone: zip `claude-plugin/skills/fleaflicker-advisor` and upload it in
